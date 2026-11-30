@@ -2,6 +2,7 @@ const conBtn = document.getElementById('con-btn') as HTMLButtonElement | null;
 const adress = document.getElementById('adress');
 const balance = document.getElementById('balance');
 const chain = document.getElementById('chain');
+const statusWall = document.getElementById('status');
 
 function formatEther(weiHex: string, decimals: number = 4): string {
     // Конвертируем hex-строку (например, "0x1bc16d674ec80000") в BigInt
@@ -36,57 +37,113 @@ const NETWORK_NAMES: Record<number, string> = {
     43114: 'Avalanche C-Chain',
 };
 
-async function conWallet() {
-    if(!window.ethereum.isMetaMask){
-        console.log("Установите MetaMask");
-    }
+let currentAccount: string | null = null;
 
-    try{
-        if(conBtn){
-            conBtn.disabled = true;
-            conBtn.textContent = "Подключение...";
-        }
+async function updateWalletUI(account: string) {
+    const provider = window.ethereum;
+    if (!provider) return;
 
-        const provider = window.ethereum;
-        await provider.request({
-            method: 'eth_requestAccounts',
-            params: [],
-        })
+    currentAccount = account;
 
-        if(window.ethereum.isConnected()){
-            console.log("Кошелек подключен...");
-        }
-
-        const numofWall = await provider.request({
-            method: 'eth_accounts',
-            params: [],
-        }) as string[];
-
-        const balanceWallet = await provider.request({
+    try {
+        const balanceHex = (await provider.request({
             method: 'eth_getBalance',
-            params: [numofWall[0], 'latest'],
-        }) as string;
-        const bal = formatEther(balanceWallet, 4);
-
-        const sety = await provider.request({
+            params: [account, 'latest'],
+        })) as string;
+        const bal = formatEther(balanceHex, 4);
+        
+        const chainIdHex = (await provider.request({
             method: 'eth_chainId',
-        }) as string;
-        const chainName = parseInt(sety, 16);
-        const nameOfChain = NETWORK_NAMES[chainName] ?? `Неизвестная сеть (${chainName})`;
+        })) as string;
+        const chainId = parseInt(chainIdHex, 16);
+        const nameofChain = NETWORK_NAMES[chainId] ?? `Неизвестная сеть (${chainId})`;
 
-        if(numofWall.length > 0){
-            adress.textContent = `Адрес кошелька: ${numofWall[0].slice(0, 7)}...${numofWall[0].slice(-5)}`;
-            balance.textContent = `Баланс кошелька: ${bal}`;
-            chain.textContent = `Сеть кошелька: ${nameOfChain}`;
-        }
-
-    }catch(error){
-        console.log("Ошибка подключения...", error);
-    }finally{
-        conBtn.disabled = false;
-        conBtn.textContent = "Подключить кошелек";
+        if (adress) adress.textContent = `Адрес кошелька: ${account.slice(0, 7)}...${account.slice(-5)}`;
+        if (balance) balance.textContent = `Баланс кошелька: ${bal}`;
+        if (chain) chain.textContent = `Сеть кошелька: ${nameofChain}`;
+    } catch (error) {
+        console.error('Ошибка при обновлении данных аккаунта:', error);
     }
 }
+
+
+function resetWalletUI() {
+    if (adress) adress.textContent = 'Адрес кошелька: не подключен';
+    if (balance) balance.textContent = 'Баланс кошелька: —';
+    if (chain) chain.textContent = 'Сеть кошелька: —';
+    if (conBtn) conBtn.textContent = 'Подключить кошелек';
+    statusWall.textContent = 'Кошелек отключен';
+    statusWall.style.color = 'red';
+}
+
+if (window.ethereum) {
+    window.ethereum.on('accountsChanged', async (accounts: string[]) => {
+        if (accounts.length === 0) {
+            console.log('Кошелек отключен пользователем');
+            resetWalletUI();
+        } else {
+            console.log('Аккаунт изменен на:', accounts[0]);
+            await updateWalletUI(accounts[0]);
+        }
+    });
+
+    window.ethereum.on('chainChanged', async (newChainIdHex: string) => {
+        console.log('Сеть изменена на:', parseInt(newChainIdHex, 16));
+        if (currentAccount) {
+            await updateWalletUI(currentAccount);
+        }
+    });
+}
+  
+
+async function conWallet() {
+    if (!window.ethereum || !window.ethereum.isMetaMask) {
+        statusWall.textContent = "Установите MetaMask";
+        statusWall.style.color = 'red';
+        return;
+    }
+
+    try {
+        if (conBtn) {
+            conBtn.disabled = true;
+            conBtn.textContent = 'Подключение...';
+        }
+
+        const accounts = (await window.ethereum.request({
+            method: 'eth_requestAccounts',
+        })) as string[];
+
+        if (accounts.length > 0) {
+            await updateWalletUI(accounts[0]);
+            if (conBtn) {
+                conBtn.textContent = 'Подключить';
+                statusWall.textContent = "Кошелек подключен";
+                statusWall.style.color = 'green';
+            }
+        }
+    } catch (error) {
+        if (error.code === 4001) {
+            statusWall.textContent = 'Вы отклонили подключение кошелька';
+            statusWall.style.color = 'red';
+        }else if (error.code === -32002) {
+            console.warn('Запрос уже ожидает подтверждения. Откройте расширение кошелька.');
+            statusWall.textContent = 'Запрос уже ожидает подтверждения. Откройте расширение кошелька';
+            statusWall.style.color = 'red';
+        }else if (error.code === 4902) {
+            console.warn('Эта сеть не добавлена в ваш кошелек.');
+            statusWall.textContent = 'Эта сеть не добавлена в ваш кошелек';
+            statusWall.style.color = 'red';
+        }else {
+            console.error('Произошла ошибка:', error.message);
+            statusWall.textContent = 'Произошла ошибка';
+            statusWall.style.color = 'red';
+        }
+        if (conBtn) conBtn.textContent = 'Подключить кошелек';
+    } finally {
+        if (conBtn) conBtn.disabled = false;
+    }
+}
+
 
 
 conBtn?.addEventListener("click", async () => {

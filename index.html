@@ -4,15 +4,20 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>wallet-dashboard</title>
+
+    <link rel="stylesheet" href="css/main.css">
   </head>
   <body>
-    <button id="con-btn">Подключить кошелек</button>
-    <p id="adress">Адрес кошелька:</p>
-    <p id="balance">Баланс кошелька:</p>
-    <p id="chain">Сеть кошелька:</p><br>
-    <p id="status"></p>
 
-    <form method="post">
+    <div id="WallInfo">
+      <p id="adress">Адрес кошелька:</p>
+      <p id="balance">Баланс кошелька: —</p>
+      <p id="chain">Сеть кошелька: —</p><br>
+      <button id="con-btn">Подключить кошелек</button>
+      <p id="status"></p>
+    </div>
+
+    <form id="send-form" method="post">
       <label for="sendto">Адрес получателя:</label>
       <input type="text" id="sendto" name="sendto" required><br><br>
     
@@ -21,7 +26,7 @@
     
       <button type="button" id="send-btn">Отправить</button>
 
-      <p id="statusWall"></p>
+      <p id="statusform"></p>
     </form>
     
     <script type="module" src="/ts/main.ts"></script>

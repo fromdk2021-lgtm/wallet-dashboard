@@ -190,6 +190,8 @@ async function waitForTransaction(txHash: string): Promise<void> {
     }
 }
 
+const statusform = document.getElementById('statusform');
+
 async function sendTestCoins(): Promise<void> {
     if (!window.ethereum) return;
 
@@ -218,24 +220,24 @@ async function sendTestCoins(): Promise<void> {
         })) as string;
 
         if (sendBtn) sendBtn.textContent = 'Ожидание сети...';
-        if (statusWall) {
-            statusWall.textContent = 'Транзакция в обработке...';
-            statusWall.style.color = 'orange';
+        if (statusform) {
+            statusform.textContent = 'Транзакция в обработке...';
+            statusform.style.color = 'orange';
         }
 
         await waitForTransaction(txHash);
 
         await updateWalletUI(sender);
 
-        if (statusWall) {
-            statusWall.textContent = 'Перевод выполнен!';
-            statusWall.style.color = 'green';
+        if (statusform) {
+            statusform.textContent = 'Перевод выполнен!';
+            statusform.style.color = 'green';
         }
     } catch (error: any) {
-        if (statusWall) {
-            statusWall.textContent =
+        if (statusform) {
+            statusform.textContent =
                 error?.code === 4001 ? 'Транзакция отклонена' : 'Ошибка отправки';
-            statusWall.style.color = 'red';
+            statusform.style.color = 'red';
         }
     } finally {
         if (sendBtn) {
@@ -251,9 +253,9 @@ sendBtn?.addEventListener('click', async (event) => {
     count = countToSend?.value.trim() ?? '';
 
     if (!adresTo || !count) {
-        if (statusWall) {
-            statusWall.textContent = 'Заполните адрес и сумму';
-            statusWall.style.color = 'red';
+        if (statusform) {
+            statusform.textContent = 'Заполните адрес и сумму';
+            statusform.style.color = 'red';
         }
         return;
     }

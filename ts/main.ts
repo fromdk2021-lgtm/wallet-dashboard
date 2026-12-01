@@ -126,15 +126,12 @@ async function conWallet() {
             statusWall.textContent = 'Вы отклонили подключение кошелька';
             statusWall.style.color = 'red';
         }else if (error.code === -32002) {
-            console.warn('Запрос уже ожидает подтверждения. Откройте расширение кошелька.');
             statusWall.textContent = 'Запрос уже ожидает подтверждения. Откройте расширение кошелька';
             statusWall.style.color = 'red';
         }else if (error.code === 4902) {
-            console.warn('Эта сеть не добавлена в ваш кошелек.');
             statusWall.textContent = 'Эта сеть не добавлена в ваш кошелек';
             statusWall.style.color = 'red';
         }else {
-            console.error('Произошла ошибка:', error.message);
             statusWall.textContent = 'Произошла ошибка';
             statusWall.style.color = 'red';
         }
@@ -149,3 +146,117 @@ async function conWallet() {
 conBtn?.addEventListener("click", async () => {
     await conWallet();
 })
+
+const addTo = document.querySelector<HTMLInputElement>('#sendto');
+let adresTo = '';
+
+const countToSend = document.querySelector<HTMLInputElement>('#count');
+let count = '';
+
+const sendBtn = document.getElementById('send-btn') as HTMLButtonElement | null;
+
+type HexString = `0x${string}`;
+
+function ethToHexWei(ethAmount: string | number): HexString {
+  const normalized = String(ethAmount).trim();
+  
+  if (!/^\d+(\.\d+)?$/.test(normalized)) {
+    throw new Error('Некорректный формат суммы');
+  }
+
+  const [integerPart, fractionalPart = ''] = normalized.split('.');
+  const paddedFraction = fractionalPart.padEnd(18, '0').slice(0, 18);
+  const weiBigInt = BigInt(integerPart + paddedFraction);
+
+  return `0x${weiBigInt.toString(16)}`;
+}
+
+
+async function waitForTransaction(txHash: string): Promise<void> {
+    const provider = window.ethereum;
+    if (!provider) return;
+
+    while (true) {
+        const receipt = await provider.request({
+            method: 'eth_getTransactionReceipt',
+            params: [txHash],
+        });
+
+        if (receipt !== null) {
+            return;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+}
+
+async function sendTestCoins(): Promise<void> {
+    if (!window.ethereum) return;
+
+    try {
+        if (sendBtn) {
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'Подтвердите в кошельке...';
+        }
+
+        const accounts = (await window.ethereum.request({
+            method: 'eth_requestAccounts',
+        })) as string[];
+        const sender = accounts[0];
+
+        const valueHex: HexString = ethToHexWei(count);
+
+        const transactionParameters = {
+            from: sender,
+            to: adresTo,
+            value: valueHex,
+        };
+
+        const txHash = (await window.ethereum.request({
+            method: 'eth_sendTransaction',
+            params: [transactionParameters],
+        })) as string;
+
+        if (sendBtn) sendBtn.textContent = 'Ожидание сети...';
+        if (statusWall) {
+            statusWall.textContent = 'Транзакция в обработке...';
+            statusWall.style.color = 'orange';
+        }
+
+        await waitForTransaction(txHash);
+
+        await updateWalletUI(sender);
+
+        if (statusWall) {
+            statusWall.textContent = 'Перевод выполнен!';
+            statusWall.style.color = 'green';
+        }
+    } catch (error: any) {
+        if (statusWall) {
+            statusWall.textContent =
+                error?.code === 4001 ? 'Транзакция отклонена' : 'Ошибка отправки';
+            statusWall.style.color = 'red';
+        }
+    } finally {
+        if (sendBtn) {
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'Отправить';
+        }
+    }
+}
+
+sendBtn?.addEventListener('click', async (event) => {
+    event.preventDefault();
+    adresTo = addTo?.value.trim() ?? '';
+    count = countToSend?.value.trim() ?? '';
+
+    if (!adresTo || !count) {
+        if (statusWall) {
+            statusWall.textContent = 'Заполните адрес и сумму';
+            statusWall.style.color = 'red';
+        }
+        return;
+    }
+
+    await sendTestCoins();
+});

@@ -11,6 +11,19 @@
     <p id="balance">Баланс кошелька:</p>
     <p id="chain">Сеть кошелька:</p><br>
     <p id="status"></p>
+
+    <form method="post">
+      <label for="sendto">Адрес получателя:</label>
+      <input type="text" id="sendto" name="sendto" required><br><br>
+    
+      <label for="count">Количество:</label>
+      <input type="text" id="count" name="count" required><br><br>
+    
+      <button type="button" id="send-btn">Отправить</button>
+
+      <p id="statusWall"></p>
+    </form>
+    
     <script type="module" src="/ts/main.ts"></script>
   </body>
 </html>
